@@ -10,7 +10,9 @@ from controller.FeedbackV2DataIngestionImpl import FeedbackV2DataIngestionImpl
 from controller.PreviewDataIngestionImpl import PreviewDataIngestionImpl
 from controller.PreviewHeaderDataIngestionImpl import PreviewHeaderDataIngestionImpl
 from controller.PropertyManager import PropertyManager
+from controller.ServiceReportsV2DataIngestionImpl import ServiceReportsV2DataIngestionImpl
 from model.FeedbackV2PayloadRequest import FeedbackV2PayloadRequest
+from model.ServiceReportV2PayloadRequest import ServiceReportV2PayloadRequest
 from service.ClientService import ClientService
 
 app = FastAPI()
@@ -21,6 +23,7 @@ preview_header_data_ingestion = PreviewHeaderDataIngestionImpl(property_manager)
 preview_data_ingestion = PreviewDataIngestionImpl(property_manager)
 client_service = ClientService(property_manager)
 client_analytics_processor = ClientAnalyticsProcessor(property_manager)
+servicereportv2_data_ingestion = ServiceReportsV2DataIngestionImpl(property_manager)
 
 @app.get("/")
 def read_root():
@@ -59,6 +62,18 @@ def load_feedbackv2_data(feedbackV2Request: FeedbackV2PayloadRequest):
         client_service.send_notification("update", "load", "OK", "Stored feedback into datastore successfully")
     else:
         client_service.send_notification("update", "load", "ERROR", "An error occurred when loading feedback data")
+
+@app.post("/servicereportv2")
+def load_servicereportv2_data(serviceReportV2Request : ServiceReportV2PayloadRequest):
+    records = serviceReportV2Request.records
+    userId = serviceReportV2Request.user_id
+    print(f"Number of service report records to load for {userId} : {len(records)}")
+    result = servicereportv2_data_ingestion.load_feed_data_from_json_feed(records, userId)
+    if result:
+        client_service.send_notification("update", "load", "OK", "Stored service report into datastore successfully")
+    else:
+        client_service.send_notification("update", "load", "ERROR", "An error occurred when loading feedback data")
+
 
 @app.post("/preview/headers")
 def load_preview_headers(records: list[str]):
