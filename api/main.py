@@ -3,12 +3,16 @@ import zipfile
 
 from fastapi import FastAPI, UploadFile, File
 from starlette.responses import JSONResponse
+
+from analytics.ClientAnalyticsProcessor import ClientAnalyticsProcessor
 from controller.DataIngestionImpl import DataIngestionImpl
 from controller.FeedbackV2DataIngestionImpl import FeedbackV2DataIngestionImpl
 from controller.PreviewDataIngestionImpl import PreviewDataIngestionImpl
 from controller.PreviewHeaderDataIngestionImpl import PreviewHeaderDataIngestionImpl
 from controller.PropertyManager import PropertyManager
+from controller.ServiceReportsV2DataIngestionImpl import ServiceReportsV2DataIngestionImpl
 from model.FeedbackV2PayloadRequest import FeedbackV2PayloadRequest
+from model.ServiceReportV2PayloadRequest import ServiceReportV2PayloadRequest
 from service.ClientService import ClientService
 
 app = FastAPI()
@@ -18,6 +22,8 @@ feedbackv2_data_ingestion = FeedbackV2DataIngestionImpl(property_manager)
 preview_header_data_ingestion = PreviewHeaderDataIngestionImpl(property_manager)
 preview_data_ingestion = PreviewDataIngestionImpl(property_manager)
 client_service = ClientService(property_manager)
+client_analytics_processor = ClientAnalyticsProcessor(property_manager)
+servicereportv2_data_ingestion = ServiceReportsV2DataIngestionImpl(property_manager)
 
 @app.get("/")
 def read_root():
@@ -57,6 +63,18 @@ def load_feedbackv2_data(feedbackV2Request: FeedbackV2PayloadRequest):
     else:
         client_service.send_notification("update", "load", "ERROR", "An error occurred when loading feedback data")
 
+@app.post("/servicereportv2")
+def load_servicereportv2_data(serviceReportV2Request : ServiceReportV2PayloadRequest):
+    records = serviceReportV2Request.records
+    userId = serviceReportV2Request.user_id
+    print(f"Number of service report records to load for {userId} : {len(records)}")
+    result = servicereportv2_data_ingestion.load_feed_data_from_json_feed(records, userId)
+    if result:
+        client_service.send_notification("update", "load", "OK", "Stored service report into datastore successfully")
+    else:
+        client_service.send_notification("update", "load", "ERROR", "An error occurred when loading feedback data")
+
+
 @app.post("/preview/headers")
 def load_preview_headers(records: list[str]):
     print("Number of preview headers to load : " + str(len(records)))
@@ -75,7 +93,22 @@ def load_preview_data(records : list[str]):
     else:
         print("Failed to load preview data successfully")
 
+@app.post("/analytics/load/all")
+def load_analytics_for_all_users():
+    print("Load Analytics for all assets...")
+    client_analytics_processor.run_analytics()
+    client_service.send_notification("update", "load", "OK", "Loading analytics completed")
 
+@app.post("/analytics/load/by-user")
+def load_analytics_by_user_id(user_id_list : list[str]):
+    print(f"Load Analytics for {len(user_id_list)} assets...")
+    client_analytics_processor.run_analytics_by_user_ids(user_id_list)
+    client_service.send_notification("update", "load", "OK", "Loading analytics completed")
+
+
+@app.get("/config")
+def get_config():
+    return property_manager.get_list_of_configs()
 
 
 #
