@@ -3,6 +3,11 @@ from mysql.connector import DataError
 
 from analytics.AnalyticsUtil import AnalyticsUtil
 
+class UserNode:
+
+    def __init__(self, user_id, nodeType):
+        self.user_id = user_id
+        self.nodeType = nodeType
 
 class LinkAnalyticsProcessor:
 
@@ -12,6 +17,25 @@ class LinkAnalyticsProcessor:
     """
     2026-11-28: Experimental code to create a basic graph with hops of 5
     """
+
+    def get_user_2_list(self, user_id_list: list[str], starting_iteration_number, number_of_iterations, cursor):
+        query1 = f"select user_id_2 from tbl_link where user_id_1 in ({AnalyticsUtil.join_strings_from_list(user_id_list)})"
+        cursor.execute(query1)
+        user_id_list.clear()
+        resultset_userids = cursor.fetchall()
+        for (user_id,) in resultset_userids:
+            user_id_list.append(user_id)
+        starting_iteration_number = starting_iteration_number + 1
+        if starting_iteration_number < number_of_iterations:
+            self.get_user_2_list(user_id_list, starting_iteration_number, number_of_iterations, cursor)
+        else:
+            # don't iterate and check the status of the clients to see if they have any red flags associated with them.
+            red_flag_query = f"SELECT user_id from tbl_client where user_id in ({AnalyticsUtil.join_strings_from_list(user_id_list)}) and preference_list like '%" + AnalyticsUtil.lookup_data(
+                "BK") + "%'"
+            cursor.execute(red_flag_query)
+            resultset = cursor.fetchall()
+            for (bad_user,) in resultset:
+                print("BK_User : " + bad_user)
 
     def get_linked_users(self, user_ids: list[str], not_user_ids: [str], relationship):
         mydb = mysql.connector.connect(
@@ -36,38 +60,46 @@ class LinkAnalyticsProcessor:
         print(f"PASS | Input: {len(user_ids)} with output: {len(resultset_userids)} records")
         return user_id_list
 
-    def get_user_2_list(self, user_id_list: list[str], starting_iteration_number, number_of_iterations, cursor):
-        query1 = f"select user_id_2 from tbl_link where user_id_1 in ({AnalyticsUtil.join_strings_from_list(user_id_list)})"
-        cursor.execute(query1)
-        user_id_list.clear()
-        resultset_userids = cursor.fetchall()
-        for (user_id,) in resultset_userids:
-            user_id_list.append(user_id)
-        starting_iteration_number = starting_iteration_number + 1
-        if starting_iteration_number < number_of_iterations:
-            self.get_user_2_list(user_id_list, starting_iteration_number, number_of_iterations, cursor)
-        else:
-            # don't iterate and check the status of the clients to see if they have any red flags associated with them.
-            red_flag_query = f"SELECT user_id from tbl_client where user_id in ({AnalyticsUtil.join_strings_from_list(user_id_list)}) and preference_list like '%" + AnalyticsUtil.lookup_data(
-                "BK") + "%'"
-            cursor.execute(red_flag_query)
-            resultset = cursor.fetchall()
-            for (bad_user,) in resultset:
-                print("BK_User : " + bad_user)
-
 
 if __name__ == "__main__":
     c = LinkAnalyticsProcessor()
     not_p_list = []
     not_sp_list = []
 
-    list_0_input = ["5304595"]
-    list_1_sp_to_p = c.get_linked_users(list_0_input, [], "SP_TO_P")
-    not_sp_list.extend(list_0_input)
-    list_2_p_to_sp = c.get_linked_users(list_1_sp_to_p, not_sp_list, "P_TO_SP")
-    not_p_list.extend(list_1_sp_to_p)
-    list_3_sp_to_p = c.get_linked_users(list_2_p_to_sp, not_p_list, "SP_TO_P")
-    not_sp_list.extend(list_2_p_to_sp)
-    list_4_p_to_sp = c.get_linked_users(list_3_sp_to_p, not_sp_list, "P_TO_SP")
-    not_p_list.extend(list_3_sp_to_p)
-    list_5_sp_to_p = c.get_linked_users(list_4_p_to_sp, not_p_list, "SP_TO_P")
+
+
+    """
+        root_node = sp1
+        
+        sp1 | [p] : find_nodes(sp -> p)
+        for each of p in [p] | find_nodes(p -> sp, not including sp1)
+            for each of sp in [sp] | find_notes (sp -> p, not including [p]
+    """
+
+    def fetch_links(nodes, relationship, exclude_nodes, max_depth_level, depth_level):
+        for node in nodes:
+            if depth_level >= max_depth_level:
+                continue
+            list_of_nodes = c.get_linked_users([node], exclude_nodes, relationship)
+            if len(list_of_nodes) == 0:
+                continue
+            exclude_nodes.append(node)
+            if relationship == "SP_TO_P":
+                relationship = "P_TO_SP"
+            else:
+                relationship = "SP_TO_P"
+            depth_level = depth_level + 1
+            fetch_links(list_of_nodes, relationship, exclude_nodes, max_depth_level, depth_level)
+            depth_level = depth_level - 1   # added this line after the recursive function (at the end of a given
+                                            # iteration is complete
+
+
+    # userId 9480527 - is a simple example
+    # userId 9496705 - another simple example
+    # userId 9359337 - the one used to test the algorithm
+    # 9480237
+
+    starting_node = ["7700252"]
+
+    fetch_links(starting_node, "SP_TO_P", [], 4, 1)
+
