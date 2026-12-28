@@ -5,9 +5,13 @@ from analytics.AnalyticsUtil import AnalyticsUtil
 
 class UserNode:
 
-    def __init__(self, user_id, nodeType):
+    def __init__(self, user_id, nodeType, relations):
         self.user_id = user_id
         self.nodeType = nodeType
+        self.relations = relations
+
+    def __str__(self):
+        return f"UserNode(user_id={self.user_id}, nodeType='{self.nodeType}, relations='{self.relations}')"
 
 class LinkAnalyticsProcessor:
 
@@ -16,6 +20,8 @@ class LinkAnalyticsProcessor:
 
     """
     2026-11-28: Experimental code to create a basic graph with hops of 5
+    
+    What is this code for? If it's not used for anything, then delete it.
     """
 
     def get_user_2_list(self, user_id_list: list[str], starting_iteration_number, number_of_iterations, cursor):
@@ -37,7 +43,15 @@ class LinkAnalyticsProcessor:
             for (bad_user,) in resultset:
                 print("BK_User : " + bad_user)
 
-    def get_linked_users(self, user_ids: list[str], not_user_ids: [str], relationship):
+
+    @staticmethod
+    def define_node_type(relationship: str) -> str:
+        if relationship == "SP_TO_P":
+            return "P"
+        else:
+            return "SP"
+
+    def get_linked_users(self, user_nodes: list[UserNode], not_user_nodes: [UserNode], relationship):
         mydb = mysql.connector.connect(
             host="localhost",
             user="root",
@@ -46,6 +60,8 @@ class LinkAnalyticsProcessor:
         )
         user_id_list = []
         mysql_cursor = mydb.cursor()
+        user_ids = [obj.user_id for obj in user_nodes]
+        not_user_ids = [obj.user_id for obj in not_user_nodes]
         user_ids_list_string = ",".join(f"'{x}'" for x in user_ids)
         not_user_id_list_string = "''" if len(not_user_ids) == 0 else ",".join(f"'{x}'" for x in not_user_ids)
 
@@ -58,7 +74,15 @@ class LinkAnalyticsProcessor:
         mysql_cursor.close()
         mydb.close()
         print(f"PASS | Input: {len(user_ids)} with output: {len(resultset_userids)} records")
-        return user_id_list
+
+        user_node_list = []
+        for user_id in user_id_list:
+            # determine the node type as follows:
+            # if the relationship is SP_TO_P, then nodeType = 'P'
+            # if the relationship is P_TO_SP, then nodeType = 'SP'
+            user_node_list.append(UserNode(user_id, LinkAnalyticsProcessor.define_node_type(relationship), []))
+
+        return user_node_list
 
 
 if __name__ == "__main__":
@@ -81,6 +105,8 @@ if __name__ == "__main__":
             if depth_level >= max_depth_level:
                 continue
             list_of_nodes = c.get_linked_users([node], exclude_nodes, relationship)
+            # add the list of nodes as a relation to the 'node' in question
+            node.relations = list_of_nodes
             if len(list_of_nodes) == 0:
                 continue
             exclude_nodes.append(node)
@@ -99,7 +125,11 @@ if __name__ == "__main__":
     # userId 9359337 - the one used to test the algorithm
     # 9480237
 
-    starting_node = ["7700252"]
+    startingUserNode = UserNode("7700252", "SP", [])
+
+    starting_node = [startingUserNode]
 
     fetch_links(starting_node, "SP_TO_P", [], 4, 1)
+
+    print("End")
 
