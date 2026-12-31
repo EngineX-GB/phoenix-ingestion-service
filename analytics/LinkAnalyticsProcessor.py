@@ -13,6 +13,9 @@ class UserNode:
     def __str__(self):
         return f"UserNode(user_id={self.user_id}, nodeType='{self.nodeType}, relations='{self.relations}')"
 
+
+
+
 class LinkAnalyticsProcessor:
 
     def __init__(self):
@@ -87,11 +90,6 @@ class LinkAnalyticsProcessor:
 
 if __name__ == "__main__":
     c = LinkAnalyticsProcessor()
-    not_p_list = []
-    not_sp_list = []
-
-
-
     """
         root_node = sp1
         
@@ -100,6 +98,10 @@ if __name__ == "__main__":
             for each of sp in [sp] | find_notes (sp -> p, not including [p]
     """
 
+    """
+        Network Graph Algorithm to identify the links between users and find out
+        which users are marked as 'malformed'.
+    """
     def fetch_links(nodes, relationship, exclude_nodes, max_depth_level, depth_level):
         for node in nodes:
             if depth_level >= max_depth_level:
@@ -125,11 +127,11 @@ if __name__ == "__main__":
     # userId 9359337 - the one used to test the algorithm
     # 9480237
 
-    startingUserNode = UserNode("7700252", "SP", [])
-
+    startingUserNode = UserNode("9359337", "SP", [])
     starting_node = [startingUserNode]
+    max_depth_level = 3  # this should be customisable - determines the number of levels to go into the graph
 
-    fetch_links(starting_node, "SP_TO_P", [], 4, 1)
+    fetch_links(starting_node, "SP_TO_P", [], max_depth_level, 1)
 
     print("End")
 
