@@ -5,6 +5,7 @@ from mysql.connector import DataError
 
 from analytics.AnalyticsUtil import AnalyticsUtil
 
+
 class UserNode:
 
     def __init__(self, user_id, nodeType, bb):
@@ -14,8 +15,6 @@ class UserNode:
 
     def __str__(self):
         return f"UserNode(user_id={self.user_id}, nodeType='{self.nodeType}', bb={self.bb})"
-
-
 
 
 class LinkAnalyticsProcessor:
@@ -48,7 +47,6 @@ class LinkAnalyticsProcessor:
             for (bad_user,) in resultset:
                 print("BK_User : " + bad_user)
 
-
     @staticmethod
     def define_node_type(relationship: str) -> str:
         if relationship == "SP_TO_P":
@@ -69,14 +67,6 @@ class LinkAnalyticsProcessor:
         not_user_ids = [obj.user_id for obj in not_user_nodes]
         user_ids_list_string = ",".join(f"'{x}'" for x in user_ids)
         not_user_id_list_string = "''" if len(not_user_ids) == 0 else ",".join(f"'{x}'" for x in not_user_ids)
-
-        # SELECT l.user_id_2, c.preference_list, JSON_CONTAINS(c.preference_list, '"Being Filmed"') AS has_filming
-        # FROM tbl_link as l
-        # left join tbl_client as c on c.user_id = l.user_id_2
-        # where l.user_id_1 in ('8235289') and l.user_id_2 not in ('9528260') and l.relationship = 'P_TO_SP';
-
-
-
 
         query1 = (f"SELECT l.user_id_2, JSON_CONTAINS(c.preference_list, '\"Being Filmed\"') AS has_filming "
                   f"FROM tbl_link as l "
@@ -119,11 +109,20 @@ if __name__ == "__main__":
         Network Graph Algorithm to identify the links between users and find out
         which users are marked as 'malformed'.
     """
-    def fetch_links(nodes, relationship, exclude_nodes, max_depth_level, depth_level, total_list_of_nodes, total_list_of_edges):
+
+
+    def fetch_links(nodes, relationship, exclude_nodes, max_depth_level, depth_level, total_list_of_nodes,
+                    total_list_of_edges, bb_level_set):
         for node in nodes:
             if depth_level >= max_depth_level:
                 continue
             list_of_nodes = c.get_linked_users([node], exclude_nodes, relationship)
+
+            # check if the BB flag applied:
+            _bb = _has_bb(list_of_nodes)
+            if _bb:
+                bb_level_set.add(depth_level)
+
             # add the list of nodes to the total list of nodes (total list of sp and p)
             total_list_of_nodes.extend(list_of_nodes)
             # get the edges
@@ -142,14 +141,16 @@ if __name__ == "__main__":
             if len(list_of_nodes) == 0:
                 continue
             exclude_nodes.append(node)
-            #if relationship == "SP_TO_P":
+            # if relationship == "SP_TO_P":
             #    relationship = "P_TO_SP"
-            #else:
+            # else:
             #    relationship = "SP_TO_P"
             depth_level = depth_level + 1
-            fetch_links(list_of_nodes, adjustRelationship(relationship), exclude_nodes, max_depth_level, depth_level, total_list_of_nodes, total_list_of_edges)
-            depth_level = depth_level - 1   # added this line after the recursive function (at the end of a given
-                                            # iteration is complete
+            fetch_links(list_of_nodes, adjustRelationship(relationship), exclude_nodes, max_depth_level, depth_level,
+                        total_list_of_nodes, total_list_of_edges, bb_level_set)
+            depth_level = depth_level - 1  # added this line after the recursive function (at the end of a given
+            # iteration is complete
+
 
     def adjustRelationship(relationship: str) -> str:
         if relationship == "SP_TO_P":
@@ -157,6 +158,13 @@ if __name__ == "__main__":
         else:
             return "SP_TO_P"
 
+
+    def _has_bb(list_of_nodes: [UserNode]) -> bool:
+        _bb = False
+        for u in list_of_nodes:
+            if u.bb is not None and u.bb == True:
+                _bb = True
+        return _bb
 
 
     # userId 9480527 - is a simple example
@@ -170,12 +178,12 @@ if __name__ == "__main__":
     starting_node = [startingUserNode]
     max_depth_level = 3  # this should be customisable - determines the number of levels to go into the graph
     total_list_of_nodes = [UserNode]
-    total_list_of_edges = {}    # key = tuple (sp_userid, p_userid) -> integer (the weight)
-
+    total_list_of_edges = {}  # key = tuple (sp_userid, p_userid) -> integer (the weight)
+    bb_level_set = set()
     # add the root node here:
     total_list_of_nodes.append(startingUserNode)
 
-    fetch_links(starting_node, "SP_TO_P", [], max_depth_level, 1, total_list_of_nodes, total_list_of_edges)
+    fetch_links(starting_node, "SP_TO_P", [], max_depth_level, 1, total_list_of_nodes,
+                total_list_of_edges, bb_level_set)
 
     print("End")
-
