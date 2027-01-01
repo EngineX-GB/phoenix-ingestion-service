@@ -5,13 +5,12 @@ from analytics.AnalyticsUtil import AnalyticsUtil
 
 class UserNode:
 
-    def __init__(self, user_id, nodeType, relations):
+    def __init__(self, user_id, nodeType):
         self.user_id = user_id
         self.nodeType = nodeType
-        self.relations = relations
 
     def __str__(self):
-        return f"UserNode(user_id={self.user_id}, nodeType='{self.nodeType}, relations='{self.relations}')"
+        return f"UserNode(user_id={self.user_id}, nodeType='{self.nodeType}')"
 
 
 
@@ -83,7 +82,7 @@ class LinkAnalyticsProcessor:
             # determine the node type as follows:
             # if the relationship is SP_TO_P, then nodeType = 'P'
             # if the relationship is P_TO_SP, then nodeType = 'SP'
-            user_node_list.append(UserNode(user_id, LinkAnalyticsProcessor.define_node_type(relationship), []))
+            user_node_list.append(UserNode(user_id, LinkAnalyticsProcessor.define_node_type(relationship)))
 
         return user_node_list
 
@@ -102,13 +101,26 @@ if __name__ == "__main__":
         Network Graph Algorithm to identify the links between users and find out
         which users are marked as 'malformed'.
     """
-    def fetch_links(nodes, relationship, exclude_nodes, max_depth_level, depth_level):
+    def fetch_links(nodes, relationship, exclude_nodes, max_depth_level, depth_level, total_list_of_nodes, total_list_of_edges):
         for node in nodes:
             if depth_level >= max_depth_level:
                 continue
             list_of_nodes = c.get_linked_users([node], exclude_nodes, relationship)
-            # add the list of nodes as a relation to the 'node' in question
-            node.relations = list_of_nodes
+            # add the list of nodes to the total list of nodes (total list of sp and p)
+            total_list_of_nodes.extend(list_of_nodes)
+            # get the edges
+            for l in list_of_nodes:
+                if relationship == "SP_TO_P":
+                    if (node.user_id, l.user_id) in total_list_of_edges:
+                        total_list_of_edges[(node.user_id, l.user_id)] += 1
+                    else:
+                        total_list_of_edges[(node.user_id, l.user_id)] = 1
+                if relationship == "P_TO_SP":
+                    if (l.user_id, node.user_id) in total_list_of_edges:
+                        total_list_of_edges[(l.user_id, node.user_id)] += 1
+                    else:
+                        total_list_of_edges[(l.user_id, node.user_id)] = 1
+
             if len(list_of_nodes) == 0:
                 continue
             exclude_nodes.append(node)
@@ -117,9 +129,12 @@ if __name__ == "__main__":
             else:
                 relationship = "SP_TO_P"
             depth_level = depth_level + 1
-            fetch_links(list_of_nodes, relationship, exclude_nodes, max_depth_level, depth_level)
+            fetch_links(list_of_nodes, relationship, exclude_nodes, max_depth_level, depth_level, total_list_of_nodes, total_list_of_edges)
             depth_level = depth_level - 1   # added this line after the recursive function (at the end of a given
                                             # iteration is complete
+
+
+
 
 
     # userId 9480527 - is a simple example
@@ -127,11 +142,15 @@ if __name__ == "__main__":
     # userId 9359337 - the one used to test the algorithm
     # 9480237
 
-    startingUserNode = UserNode("9359337", "SP", [])
+    # 9007418
+
+    startingUserNode = UserNode("9528260", "SP")
     starting_node = [startingUserNode]
     max_depth_level = 3  # this should be customisable - determines the number of levels to go into the graph
+    total_list_of_nodes = [UserNode]
+    total_list_of_edges = {}    # key = tuple (sp_userid, p_userid) -> integer (the weight)
 
-    fetch_links(starting_node, "SP_TO_P", [], max_depth_level, 1)
+    fetch_links(starting_node, "SP_TO_P", [], max_depth_level, 1, total_list_of_nodes, total_list_of_edges)
 
     print("End")
 
