@@ -174,7 +174,7 @@ if __name__ == "__main__":
 
     # 9007418
 
-    startingUserNode = UserNode("9528260", "SP", False)
+    startingUserNode = UserNode("9528260", "SP", False) # the third paramter should be injected
     starting_node = [startingUserNode]
     max_depth_level = 3  # this should be customisable - determines the number of levels to go into the graph
     total_list_of_nodes = [UserNode]
@@ -187,3 +187,4 @@ if __name__ == "__main__":
                 total_list_of_edges, bb_level_set)
 
     print("End")
+
