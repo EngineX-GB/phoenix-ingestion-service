@@ -68,7 +68,7 @@ class LinkAnalyticsProcessor:
         user_ids_list_string = ",".join(f"'{x}'" for x in user_ids)
         not_user_id_list_string = "''" if len(not_user_ids) == 0 else ",".join(f"'{x}'" for x in not_user_ids)
 
-        query1 = (f"SELECT l.user_id_2, JSON_CONTAINS(c.preference_list, '\"Being Filmed\"') AS has_filming "
+        query1 = (f"SELECT l.user_id_2, JSON_CONTAINS(c.preference_list, '\"" + AnalyticsUtil.lookup_data("BK") + "\"') AS has_filming "
                   f"FROM tbl_link as l "
                   f"left join tbl_client as c on c.user_id = l.user_id_2 "
                   f"where l.user_id_1 in ({user_ids_list_string}) "
