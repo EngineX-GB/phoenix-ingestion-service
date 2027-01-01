@@ -124,16 +124,20 @@ if __name__ == "__main__":
             if len(list_of_nodes) == 0:
                 continue
             exclude_nodes.append(node)
-            if relationship == "SP_TO_P":
-                relationship = "P_TO_SP"
-            else:
-                relationship = "SP_TO_P"
+            #if relationship == "SP_TO_P":
+            #    relationship = "P_TO_SP"
+            #else:
+            #    relationship = "SP_TO_P"
             depth_level = depth_level + 1
-            fetch_links(list_of_nodes, relationship, exclude_nodes, max_depth_level, depth_level, total_list_of_nodes, total_list_of_edges)
+            fetch_links(list_of_nodes, adjustRelationship(relationship), exclude_nodes, max_depth_level, depth_level, total_list_of_nodes, total_list_of_edges)
             depth_level = depth_level - 1   # added this line after the recursive function (at the end of a given
                                             # iteration is complete
 
-
+    def adjustRelationship(relationship: str) -> str:
+        if relationship == "SP_TO_P":
+            return "P_TO_SP"
+        else:
+            return "SP_TO_P"
 
 
 
@@ -149,6 +153,9 @@ if __name__ == "__main__":
     max_depth_level = 3  # this should be customisable - determines the number of levels to go into the graph
     total_list_of_nodes = [UserNode]
     total_list_of_edges = {}    # key = tuple (sp_userid, p_userid) -> integer (the weight)
+
+    # add the root node here:
+    total_list_of_nodes.append(startingUserNode)
 
     fetch_links(starting_node, "SP_TO_P", [], max_depth_level, 1, total_list_of_nodes, total_list_of_edges)
 
