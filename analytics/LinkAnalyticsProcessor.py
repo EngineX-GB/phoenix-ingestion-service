@@ -174,7 +174,9 @@ if __name__ == "__main__":
 
     # 9007418
 
-    startingUserNode = UserNode("9528260", "SP", False) # the third paramter should be injected
+    #9528260 - 01/01/27
+
+    startingUserNode = UserNode("800128", "SP", False) # the third paramter should be injected
     starting_node = [startingUserNode]
     max_depth_level = 3  # this should be customisable - determines the number of levels to go into the graph
     total_list_of_nodes = [UserNode]
