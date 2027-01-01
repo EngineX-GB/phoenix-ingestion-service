@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import mysql
 from mysql.connector import DataError
 
@@ -5,12 +7,13 @@ from analytics.AnalyticsUtil import AnalyticsUtil
 
 class UserNode:
 
-    def __init__(self, user_id, nodeType):
+    def __init__(self, user_id, nodeType, bb):
         self.user_id = user_id
         self.nodeType = nodeType
+        self.bb = bb
 
     def __str__(self):
-        return f"UserNode(user_id={self.user_id}, nodeType='{self.nodeType}')"
+        return f"UserNode(user_id={self.user_id}, nodeType='{self.nodeType}', bb={self.bb})"
 
 
 
@@ -60,29 +63,44 @@ class LinkAnalyticsProcessor:
             password="root",
             database="dev_db_phoenix"
         )
-        user_id_list = []
+        user_list = []
         mysql_cursor = mydb.cursor()
         user_ids = [obj.user_id for obj in user_nodes]
         not_user_ids = [obj.user_id for obj in not_user_nodes]
         user_ids_list_string = ",".join(f"'{x}'" for x in user_ids)
         not_user_id_list_string = "''" if len(not_user_ids) == 0 else ",".join(f"'{x}'" for x in not_user_ids)
 
-        query1 = f"SELECT user_id_2 FROM tbl_link where user_id_1 in ({user_ids_list_string}) and user_id_2 not in ({not_user_id_list_string}) and relationship = '{relationship}'"
+        # SELECT l.user_id_2, c.preference_list, JSON_CONTAINS(c.preference_list, '"Being Filmed"') AS has_filming
+        # FROM tbl_link as l
+        # left join tbl_client as c on c.user_id = l.user_id_2
+        # where l.user_id_1 in ('8235289') and l.user_id_2 not in ('9528260') and l.relationship = 'P_TO_SP';
+
+
+
+
+        query1 = (f"SELECT l.user_id_2, JSON_CONTAINS(c.preference_list, '\"Being Filmed\"') AS has_filming "
+                  f"FROM tbl_link as l "
+                  f"left join tbl_client as c on c.user_id = l.user_id_2 "
+                  f"where l.user_id_1 in ({user_ids_list_string}) "
+                  f""
+                  f"and l.user_id_2 not in ({not_user_id_list_string}) and relationship = '{relationship}'")
         print("Query>> " + query1)
         mysql_cursor.execute(query1)
         resultset_userids = mysql_cursor.fetchall()
-        for (user_id,) in resultset_userids:
-            user_id_list.append(user_id)
+        for (user_id, bb) in resultset_userids:
+            _bb = None if bb is None else bool(bb)
+            recordObj = SimpleNamespace(userId=user_id, bb=_bb)
+            user_list.append(recordObj)
         mysql_cursor.close()
         mydb.close()
         print(f"PASS | Input: {len(user_ids)} with output: {len(resultset_userids)} records")
 
         user_node_list = []
-        for user_id in user_id_list:
+        for user in user_list:
             # determine the node type as follows:
             # if the relationship is SP_TO_P, then nodeType = 'P'
             # if the relationship is P_TO_SP, then nodeType = 'SP'
-            user_node_list.append(UserNode(user_id, LinkAnalyticsProcessor.define_node_type(relationship)))
+            user_node_list.append(UserNode(user.userId, LinkAnalyticsProcessor.define_node_type(relationship), user.bb))
 
         return user_node_list
 
@@ -148,7 +166,7 @@ if __name__ == "__main__":
 
     # 9007418
 
-    startingUserNode = UserNode("9528260", "SP")
+    startingUserNode = UserNode("9528260", "SP", False)
     starting_node = [startingUserNode]
     max_depth_level = 3  # this should be customisable - determines the number of levels to go into the graph
     total_list_of_nodes = [UserNode]
