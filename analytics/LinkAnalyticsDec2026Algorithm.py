@@ -185,6 +185,6 @@ class LinkAnalyticsDec2026Algorithm:
 
 if __name__ == "__main__":
     c = LinkAnalyticsDec2026Algorithm()
-    jsonString = c.run("800128", True, 3)
+    jsonString = c.run("800128", False, 3)
     print(jsonString)
 
