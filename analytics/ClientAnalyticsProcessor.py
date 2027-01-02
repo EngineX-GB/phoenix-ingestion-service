@@ -3,7 +3,6 @@ from mysql.connector import DataError
 
 from analytics.AnalyticsQueries import AnalyticsQueries
 from analytics.AnalyticsUtil import AnalyticsUtil
-from analytics.LinkAnalyticsProcessor import LinkAnalyticsProcessor
 
 
 class ClientAnalyticsProcessor:

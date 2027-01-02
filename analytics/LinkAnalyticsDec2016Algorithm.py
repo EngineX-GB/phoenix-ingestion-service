@@ -1,13 +1,15 @@
+import json
 from types import SimpleNamespace
 
 import mysql
 from mysql.connector import DataError
 
 from analytics.AnalyticsUtil import AnalyticsUtil
+from model.LinksModel import LinksModel
 from model.UserNode import UserNode
 
 
-class LinkAnalyticsProcessor:
+class LinkAnalyticsDec2016Algorithm:
 
     def __init__(self):
         pass
@@ -80,16 +82,29 @@ class LinkAnalyticsProcessor:
             # determine the node type as follows:
             # if the relationship is SP_TO_P, then nodeType = 'P'
             # if the relationship is P_TO_SP, then nodeType = 'SP'
-            user_node_list.append(UserNode(user.userId, LinkAnalyticsProcessor.define_node_type(relationship), user.bb))
+            user_node_list.append(UserNode(user.userId, LinkAnalyticsDec2016Algorithm.define_node_type(relationship), user.bb))
 
         return user_node_list
 
 
-if __name__ == "__main__":
-    c = LinkAnalyticsProcessor()
+
+    def adjustRelationship(self, relationship: str) -> str:
+        if relationship == "SP_TO_P":
+            return "P_TO_SP"
+        else:
+            return "SP_TO_P"
+
+    def _has_bb(self, list_of_nodes: [UserNode]) -> bool:
+        _bb = False
+        for u in list_of_nodes:
+            if u.bb is not None and u.bb == True:
+                _bb = True
+        return _bb
+
+
     """
         root_node = sp1
-        
+
         sp1 | [p] : find_nodes(sp -> p)
         for each of p in [p] | find_nodes(p -> sp, not including sp1)
             for each of sp in [sp] | find_notes (sp -> p, not including [p]
@@ -100,8 +115,7 @@ if __name__ == "__main__":
         which users are marked as 'malformed'.
     """
 
-
-    def fetch_links(nodes, relationship, exclude_nodes, max_depth_level, depth_level, total_list_of_nodes,
+    def fetch_links(self, nodes, relationship, exclude_nodes, max_depth_level, depth_level, total_list_of_nodes,
                     total_list_of_edges, bb_level_set):
         for node in nodes:
             if depth_level >= max_depth_level:
@@ -109,7 +123,7 @@ if __name__ == "__main__":
             list_of_nodes = c.get_linked_users([node], exclude_nodes, relationship)
 
             # check if the BB flag applied:
-            _bb = _has_bb(list_of_nodes)
+            _bb = self._has_bb(list_of_nodes)
             if _bb:
                 bb_level_set.add(depth_level)
 
@@ -136,47 +150,41 @@ if __name__ == "__main__":
             # else:
             #    relationship = "SP_TO_P"
             depth_level = depth_level + 1
-            fetch_links(list_of_nodes, adjustRelationship(relationship), exclude_nodes, max_depth_level, depth_level,
+            self.fetch_links(list_of_nodes, self.adjustRelationship(relationship), exclude_nodes, max_depth_level, depth_level,
                         total_list_of_nodes, total_list_of_edges, bb_level_set)
             depth_level = depth_level - 1  # added this line after the recursive function (at the end of a given
             # iteration is complete
 
 
-    def adjustRelationship(relationship: str) -> str:
-        if relationship == "SP_TO_P":
-            return "P_TO_SP"
-        else:
-            return "SP_TO_P"
+    def run(self, user_id, bb, max_depth_level):
 
+        # userId 9480527 - is a simple example
+        # userId 9496705 - another simple example
+        # userId 9359337 - the one used to test the algorithm
+        # 9480237
 
-    def _has_bb(list_of_nodes: [UserNode]) -> bool:
-        _bb = False
-        for u in list_of_nodes:
-            if u.bb is not None and u.bb == True:
-                _bb = True
-        return _bb
+        # 9007418
 
+        # 9528260 - 01/01/27
 
-    # userId 9480527 - is a simple example
-    # userId 9496705 - another simple example
-    # userId 9359337 - the one used to test the algorithm
-    # 9480237
+        startingUserNode = UserNode(user_id, "SP", bb)  # the third parameter should be injected
+        starting_node = [startingUserNode]
+        _max_depth_level = max_depth_level  # this should be customisable - determines the number of levels to go into the graph
+        total_list_of_nodes = []
+        total_list_of_edges = {}  # key = tuple (sp_userid, p_userid) -> integer (the weight)
+        bb_level_set = set()
+        # add the root node here:
+        total_list_of_nodes.append(startingUserNode)
 
-    # 9007418
+        c.fetch_links(starting_node, "SP_TO_P", [], _max_depth_level, 1, total_list_of_nodes,
+                      total_list_of_edges, bb_level_set)
 
-    #9528260 - 01/01/27
+        links_model = LinksModel(startingUserNode, _max_depth_level, total_list_of_nodes, total_list_of_edges,
+                                 bb_level_set)
+        return json.dumps(links_model.to_dict(), indent=4)
 
-    startingUserNode = UserNode("800128", "SP", False) # the third paramter should be injected
-    starting_node = [startingUserNode]
-    max_depth_level = 3  # this should be customisable - determines the number of levels to go into the graph
-    total_list_of_nodes = [UserNode]
-    total_list_of_edges = {}  # key = tuple (sp_userid, p_userid) -> integer (the weight)
-    bb_level_set = set()
-    # add the root node here:
-    total_list_of_nodes.append(startingUserNode)
-
-    fetch_links(starting_node, "SP_TO_P", [], max_depth_level, 1, total_list_of_nodes,
-                total_list_of_edges, bb_level_set)
-
-    print("End")
+if __name__ == "__main__":
+    c = LinkAnalyticsDec2016Algorithm()
+    jsonString = c.run("800128", True, 3)
+    print(jsonString)
 
