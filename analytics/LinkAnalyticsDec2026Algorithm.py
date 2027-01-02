@@ -9,7 +9,7 @@ from model.LinksModel import LinksModel
 from model.UserNode import UserNode
 
 
-class LinkAnalyticsDec2016Algorithm:
+class LinkAnalyticsDec2026Algorithm:
 
     def __init__(self):
         pass
@@ -82,7 +82,7 @@ class LinkAnalyticsDec2016Algorithm:
             # determine the node type as follows:
             # if the relationship is SP_TO_P, then nodeType = 'P'
             # if the relationship is P_TO_SP, then nodeType = 'SP'
-            user_node_list.append(UserNode(user.userId, LinkAnalyticsDec2016Algorithm.define_node_type(relationship), user.bb))
+            user_node_list.append(UserNode(user.userId, LinkAnalyticsDec2026Algorithm.define_node_type(relationship), user.bb))
 
         return user_node_list
 
@@ -184,7 +184,7 @@ class LinkAnalyticsDec2016Algorithm:
         return json.dumps(links_model.to_dict(), indent=4)
 
 if __name__ == "__main__":
-    c = LinkAnalyticsDec2016Algorithm()
+    c = LinkAnalyticsDec2026Algorithm()
     jsonString = c.run("800128", True, 3)
     print(jsonString)
 
