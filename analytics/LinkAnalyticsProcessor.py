@@ -4,17 +4,7 @@ import mysql
 from mysql.connector import DataError
 
 from analytics.AnalyticsUtil import AnalyticsUtil
-
-
-class UserNode:
-
-    def __init__(self, user_id, nodeType, bb):
-        self.user_id = user_id
-        self.nodeType = nodeType
-        self.bb = bb
-
-    def __str__(self):
-        return f"UserNode(user_id={self.user_id}, nodeType='{self.nodeType}', bb={self.bb})"
+from model.UserNode import UserNode
 
 
 class LinkAnalyticsProcessor:
